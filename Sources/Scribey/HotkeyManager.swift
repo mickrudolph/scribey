@@ -104,6 +104,19 @@ final class HotkeyManager {
     }
 
     private func handle(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
+        // macOS switches the tap off if a callback is ever slow (sleep/wake,
+        // memory pressure) and tells us exactly once. Without re-enabling here
+        // the hotkey goes dead silently until the app is relaunched.
+        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            print("Scribey: event tap disabled by macOS (\(type == .tapDisabledByTimeout ? "timeout" : "user input")), re-enabling")
+            if let tap = eventTap { CGEvent.tapEnable(tap: tap, enable: true) }
+            if isRecording {
+                // The key-up that ends this recording may have been missed.
+                cancelFromEscape()
+            }
+            return Unmanaged.passUnretained(event)
+        }
+
         // Esc is an unconditional escape hatch out of any recording state, so a
         // missed modifier event can never strand the overlay again.
         if type == .keyDown, event.getIntegerValueField(.keyboardEventKeycode) == escapeKeyCode {

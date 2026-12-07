@@ -13,6 +13,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var currentRecordingPath: URL?
     private var daemonReady = false
     private var hasPastedBefore = false
+    /// Most recent transcript, kept in memory only so a dictation pasted into
+    /// the wrong place can be recovered from the menu bar.
+    private var lastDictation: String?
     private var soundsMuted = UserDefaults.standard.bool(forKey: "soundsMuted")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -54,6 +57,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Escape hatch reachable with the mouse, for when the overlay is stuck
         // and the keyboard isn't cooperating.
         let menu = NSMenu()
+        let copyItem = NSMenuItem(
+            title: "Copy Last Dictation",
+            action: #selector(copyLastDictation),
+            keyEquivalent: ""
+        )
+        copyItem.target = self
+        menu.addItem(copyItem)
+        menu.addItem(.separator())
         let stopItem = NSMenuItem(
             title: "Stop Recording",
             action: #selector(stopRecordingFromMenu),
@@ -110,6 +121,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func playSound(_ name: String) {
         guard !soundsMuted else { return }
         NSSound(named: name)?.play()
+    }
+
+    @objc private func copyLastDictation() {
+        guard let text = lastDictation else { return }
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
+        print("Scribey: copied last dictation to clipboard")
     }
 
     @objc private func stopRecordingFromMenu() {
@@ -205,7 +224,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case .success(let text):
                 print("Scribey: transcription succeeded: \"\(text)\"")
                 if !text.isEmpty {
-                    let prefix = self.hasPastedBefore ? " " : ""
+                    self.lastDictation = text
+                    let prefix: String
+                    switch LeadingSpace.decide() {
+                    case .needed: prefix = " "
+                    case .notNeeded: prefix = ""
+                    // App doesn't expose its text: fall back to the old guess.
+                    case .unknown: prefix = self.hasPastedBefore ? " " : ""
+                    }
+                    print("Scribey: leading space \(prefix.isEmpty ? "no" : "yes")")
                     PasteboardBridge.pasteText(prefix + text)
                     self.hasPastedBefore = true
                     print("Scribey: pasted text")
@@ -224,5 +251,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.recordingState.phase = .idle
             self.overlay?.hide()
         }
+    }
+}
+
+extension AppDelegate: NSMenuItemValidation {
+    /// Grey out "Copy Last Dictation" until there is something to copy.
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(copyLastDictation) {
+            return lastDictation != nil
+        }
+        return true
     }
 }
