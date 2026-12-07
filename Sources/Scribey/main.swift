@@ -3,6 +3,15 @@ import AppKit
 setvbuf(stdout, nil, _IONBF, 0)
 setvbuf(stderr, nil, _IONBF, 0)
 
+// The LaunchAgent appends stdout/stderr to scribey.log, which records every
+// transcript, so cap it rather than let it keep dictations forever. launchd
+// opens it in append mode, so truncating in place is safe.
+var logStat = stat()
+if fstat(STDOUT_FILENO, &logStat) == 0, (logStat.st_mode & S_IFMT) == S_IFREG, logStat.st_size > 5_000_000 {
+    ftruncate(STDOUT_FILENO, 0)
+    print("Scribey: log passed 5MB, cleared it")
+}
+
 // Writing to a socket after the daemon closes its end raises SIGPIPE, whose
 // default action silently kills the whole process. TranscriptionClient uses
 // raw send()/recv(), so this must be ignored globally.

@@ -7,6 +7,9 @@ ROOT="$(pwd)"
 LABEL="com.mickrudolph.scribey"
 AGENT="$HOME/Library/LaunchAgents/$LABEL.plist"
 APP="/Applications/Scribey.app"
+# Not /tmp: macOS cleans that out under a long-running app, deleting the log.
+LOG_DIR="$HOME/Library/Application Support/Scribey"
+LOG="$LOG_DIR/scribey.log"
 
 if [ "$(uname -m)" != "arm64" ]; then
     echo "Scribey needs an Apple Silicon Mac (the model runs on MLX)." >&2
@@ -31,7 +34,7 @@ mv Scribey.app "$APP"
 defaults write "$LABEL" checkoutPath "$ROOT"
 
 # Generated rather than committed so it matches this machine's paths.
-mkdir -p "$HOME/Library/LaunchAgents"
+mkdir -p "$HOME/Library/LaunchAgents" "$LOG_DIR"
 cat > "$AGENT" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -51,9 +54,9 @@ cat > "$AGENT" <<PLIST
         <false/>
     </dict>
     <key>StandardOutPath</key>
-    <string>/tmp/scribey.log</string>
+    <string>$LOG</string>
     <key>StandardErrorPath</key>
-    <string>/tmp/scribey.log</string>
+    <string>$LOG</string>
     <key>ProcessType</key>
     <string>Interactive</string>
 </dict>

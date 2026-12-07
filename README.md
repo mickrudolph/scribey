@@ -45,6 +45,6 @@ Keep this folder: the transcription daemon and your custom words live here, and 
 
 The app is signed ad-hoc, so macOS forgets its Accessibility permission after every rebuild (including re-running `./install.sh`). Remove Scribey from Privacy & Security → Accessibility with **–**, then add `/Applications/Scribey.app` again with **+**. If you have a signing certificate, `SCRIBEY_SIGNING_IDENTITY="<identity>" ./install.sh` avoids that.
 
-Logs: `/tmp/scribey.log` (app) and `~/Library/Application Support/Scribey/daemon.log` (transcription, with per-clip timing).
+Logs: `~/Library/Application Support/Scribey/scribey.log` (app; includes each transcript, cleared at launch once it passes 5MB) and `daemon.log` in the same folder (transcription, with per-clip timing).
 
 To remove everything: `./uninstall.sh`, then delete this folder.
